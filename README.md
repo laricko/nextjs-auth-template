@@ -1,36 +1,54 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Next.js Auth Template
 
-## Getting Started
+Шаблон фронтенда на Next.js (App Router) с cookie‑based аутентификацией через внешний API. Проект предназначен как стартовая точка: логин, защищённые разделы, авто‑refresh токена и logout уже встроены.
 
-First, run the development server:
+## Быстрый старт
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Нужно указать адрес backend API в `.env.example`:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```
+NEXT_PUBLIC_API_URL=https://your-api.example.com
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Архитектура и структура
 
-## Learn More
+```
+src/
+  api/                # Обёртки над запросами к backend API
+  app/                # App Router: страницы, layout'ы, route handlers
+    (auth)/           # Публичные страницы аутентификации
+    (protected)/      # Защищённые страницы (доступ по токенам)
+    auth/             # Route handlers для refresh/logout
+  components/         # UI-компоненты
+  lib/                # Утилиты
+  styles/             # Глобальные стили
+  types/              # Типы
+```
 
-To learn more about Next.js, take a look at the following resources:
+## Контракты с backend
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Шаблон ожидает следующие эндпоинты на backend:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- `POST /auth/login` — возвращает `Set-Cookie` с access/refresh токенами.
+- `POST /auth/verify` — проверяет access token.
+- `POST /auth/refresh` — обновляет токены и возвращает `Set-Cookie`.
+- `POST /auth/logout` — инвалидирует сессию и возвращает `Set-Cookie` для очистки.
 
-## Deploy on Vercel
+## Логика сервера Next.js
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+1. Логин: клиент вызывает `login()` в `src/api/auth.ts`, backend выставляет cookies, далее переход на `/dashboard`.
+2. Проверка доступа: `src/app/(protected)/layout.tsx` вызывает `verify()` и пропускает пользователя или редиректит на refresh.
+3. Refresh: `src/app/auth/refresh/route.ts` проксирует `/auth/refresh`, получает `Set-Cookie` и редиректит на целевую страницу.
+4. Страницы логина: `src/app/(auth)/layout.tsx` проверяет cookies, и если сессия валидна — отправляет на `/dashboard`.
+5. Logout: `src/app/auth/logout/route.ts` проксирует `/auth/logout` и очищает cookies.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Примечания
+
+- Вся критичная логика с токенами работает на сервере Next.js, что упрощает безопасность.
+- Клиентская часть не хранит токены в localStorage.
+- В качестве UI библиотеки используется [shadcn/ui](https://ui.shadcn.com).
+- Ваш бекенд и токены должен работать на куках.
